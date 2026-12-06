@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Lint the vault against the conventions in Home.md and .claude/CLAUDE.md.
+
+Usage: python3 check.py [vault_root]    (default: the vault this file lives in)
+       python3 check.py --selftest
+Exit 1 if any ERROR; WARN lines never fail.
+"""
+import os, re, sys, tempfile
+
+STATUSES = {"draft", "approved", "done", "implemented"}
+REQUIRED = ("tags", "created")
+BIG = 50_000  # bytes; an agent loading more than this to answer one question is wasting context
+HUB_BIG = 30_000  # a hub is read at the start of every session on its project
+SKIP_DIRS = {"Templates"}  # top-level folders that hold no notes (Obsidian templates)
+VIEW_EXTS = (".base",)  # Obsidian Bases views: vault files, not attachments
+LINK = re.compile(r"!?\[\[([^\]|#^]+)")
+
+# Tag vocabulary; keep in step with .claude/CLAUDE.md. A new tag is a decision: add it
+# here and there, do not just use it. Project tags are the folder names under Projects/.
+TYPES = {"hub", "plan", "history", "review", "snapshot", "knowledge", "practice"}
+AREAS = {"agents", "api-design", "architecture", "auth", "background-jobs", "books", "database",
+         "dependencies", "frontend", "infra", "legal", "media", "observability", "payments",
+         "security", "testing"}
+TECH = {"python", "go", "fastapi", "nextjs"}
+
+
+def frontmatter(text):
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---", 4)
+    if end < 0:
+        return None
+    # "key: value" or "key:" followed by an indented "- item" list (how Obsidian writes lists)
+    return {k: v or ("list" if block else "")
+            for k, v, block in re.findall(r"^([\w-]+):[ \t]*(.*)$(\n[ \t]+- )?", text[4:end], re.M)}
+
+
+def tag_list(text):
+    """Tags from `tags: [a, b]` or an indented `- a` list in the frontmatter."""
+    fm = text[4:text.find("\n---", 4)]
+    m = re.search(r"^tags:[ \t]*\[(.*)\][ \t]*$", fm, re.M)
+    if m:
+        return [s.strip().strip("'\"") for s in m.group(1).split(",") if s.strip()]
+    m = re.search(r"^tags:[ \t]*\n((?:[ \t]+-.*(?:\n|$))+)", fm, re.M)
+    return re.findall(r"-[ \t]*(\S+)", m.group(1)) if m else []
+
+
+def expected_type(rel, name):
+    top = rel.split(os.sep)[0]
+    if top == "Knowledge":
+        return {"knowledge"}
+    if top == "Practices":
+        return {"practice"}
+    if top == "Projects":
+        if hub_of(rel) == name:
+            return {"hub"}
+        return {"plan"} if " plan " in name else {"history", "review", "snapshot"}
+    return TYPES
+
+
+def hub_of(rel):
+    """Projects/<p>/... or Projects/<p>.md -> <p>; anything else -> None."""
+    parts = rel.split(os.sep)
+    if parts[0] != "Projects" or len(parts) < 2:
+        return None
+    return parts[1][:-3] if len(parts) == 2 else parts[1]
+
+
+def check(root):
+    notes, other = {}, []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if not x.startswith(".") and not (d == root and x in SKIP_DIRS)]
+        for f in files:
+            if f.startswith(".") or f.endswith(VIEW_EXTS):
+                continue
+            rel = os.path.relpath(os.path.join(d, f), root)
+            (notes.__setitem__(f[:-3], rel) if f.endswith(".md") else other.append(rel))
+    names = set(notes) | {os.path.basename(p) for p in other}
+    projects = {hub_of(r) for r in notes.values()} - {None}
+    errors, warns, inbound = [], [], {n: 0 for n in notes}
+    links_from = {}
+
+    for name, rel in sorted(notes.items()):
+        text = open(os.path.join(root, rel), encoding="utf-8").read()
+        targets = {t.strip() for t in LINK.findall(text)}
+        links_from[name] = targets
+        for target in targets:
+            if target in notes:
+                inbound[target] += name != target
+            elif target not in names:
+                errors.append(f"broken link [[{target}]] in {rel}")
+        if name == "Home":
+            continue
+        fm = frontmatter(text)
+        if fm is None:
+            errors.append(f"no frontmatter: {rel}")
+            continue
+        for k in REQUIRED:
+            if fm.get(k, "").strip() in ("", "[]", '""'):
+                errors.append(f"frontmatter missing `{k}`: {rel}")
+        tags = tag_list(text)
+        for tg in tags:
+            if tg not in TYPES | AREAS | TECH | projects:
+                errors.append(f"tag `{tg}` not in the vocabulary (.claude/CLAUDE.md): {rel}")
+        types = [tg for tg in tags if tg in TYPES]
+        want = expected_type(rel, name)
+        if len(types) != 1 or types[0] not in want:
+            errors.append(f"needs exactly one type tag from {sorted(want)}, has {types}: {rel}")
+        project = hub_of(rel)
+        for tg in set(tags) & projects:
+            if tg != project:
+                errors.append(f"project tag `{tg}` on a note outside Projects/{tg}/: {rel}")
+        if project and project not in tags:
+            errors.append(f"missing project tag `{project}`: {rel}")
+        if types and types[0] in ("knowledge", "practice") and not set(tags) & (AREAS | TECH):
+            errors.append(f"needs at least one area tag: {rel}")
+        status = fm.get("status", "").strip()
+        if status and status not in STATUSES:
+            errors.append(f"status `{status}` not in {sorted(STATUSES)} (dates/commits go in their own fields): {rel}")
+        archived = "/archive/" in f"/{rel}"
+        if " plan " in name and status == "done" and not archived:
+            errors.append(f"done plan not in archive/: {rel}")
+        if archived and " plan " in name and status != "done":
+            errors.append(f"archived plan is not `status: done`: {rel}")
+        size = len(text.encode())
+        if hub_of(rel) == name and size > HUB_BIG:
+            warns.append(f"hub is {size // 1000} KB; move finished history to archive/{name} history: {rel}")
+        elif size > BIG and not archived:
+            warns.append(f"{size // 1000} KB, read it by section: {rel}")
+
+    for f in other:
+        errors.append(f"non-note file in vault (attachments live in ~/Workspace/my-projects/): {f}")
+    for n, c in sorted(inbound.items()):
+        if n != "Home" and c == 0:
+            errors.append(f"orphan (nothing links here): {notes[n]}")
+        if n == "Home":
+            continue
+        hub = hub_of(notes[n])
+        if hub and hub != n:  # a plan, history or other note inside a project folder
+            if n not in links_from.get(hub, ()):
+                warns.append(f"not listed in its hub [[{hub}]] (add it under ## Plans): {notes[n]}")
+        elif n not in links_from.get("Home", ()):
+            warns.append(f"not indexed in Home: {notes[n]}")
+    return errors, warns
+
+
+def selftest():
+    fm = lambda tags, extra="": f"---\ntags: {tags}\ncreated: 2026-01-01\n{extra}---\n"
+    with tempfile.TemporaryDirectory() as t:
+        for d in ("Projects/p/archive", "Knowledge", "Templates"):
+            os.makedirs(f"{t}/{d}")
+        w = lambda path, s: open(f"{t}/{path}", "w").write(s)
+        w("Home.md", "[[a]] [[ok]] [[p]] [[missing]]")
+        w("Knowledge/a.md", fm("[knowledge, database]", "status: done 2026-01-02 — commit x\n"))
+        w("Knowledge/ok.md", fm("\n  - knowledge\n  - python"))           # block list, all valid
+        w("Knowledge/b.md", fm("[knowledge, pg_trgm]") + "[[a]]")         # unknown tag
+        w("Knowledge/c.md", fm("[]"))                                     # empty
+        w("Knowledge/d.md", fm("[knowledge, p]") + "[[a]]")               # project tag outside project
+        w("Knowledge/e.md", fm("[knowledge]") + "[[a]]")                  # no area
+        w("Templates/T.md", "no frontmatter [[nowhere]]")
+        w("Projects/p/p.md", fm("[hub, p]") + "[[p history]]" + "x" * 31_000)
+        w("Projects/p/archive/p history.md", fm("[history, p]") + "[[p]]")
+        w("Projects/p/p plan 1 - x.md", fm("[plan]", "status: done\n") + "[[a]]")
+        w("pic.png", "")
+        w("Plans.base", "views: []\n")
+        e, warns = check(t)
+        blob = "\n".join(e + warns)
+        for absent in ("Templates", "nowhere", "p history.md", "ok.md", "Projects/p/p.md:", "Plans.base"):
+            assert absent not in "\n".join(e), (absent, blob)
+        for needle in ("broken link [[missing]]", "status `done 2026", "done plan not in archive",
+                       "non-note file", "orphan (nothing links here): Projects/p/p plan 1",
+                       "not listed in its hub [[p]]", "missing `tags`: Knowledge/c.md",
+                       "hub is 31 KB", "tag `pg_trgm` not in the vocabulary",
+                       "missing project tag `p`: Projects/p/p plan 1",
+                       "project tag `p` on a note outside", "needs at least one area tag: Knowledge/e.md",
+                       "needs exactly one type tag from ['knowledge'], has []: Knowledge/c.md"):
+            assert needle in blob, (needle, blob)
+    print("selftest ok")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+    errors, warns = check(root)
+    for e in errors:
+        print("ERROR", e)
+    for w in warns:
+        print("WARN ", w)
+    print(f"{len(errors)} errors, {len(warns)} warnings")
+    sys.exit(1 if errors else 0)

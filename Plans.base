@@ -1,0 +1,48 @@
+filters:
+  and:
+    - file.hasTag("plan")
+    - '!file.inFolder("Templates")'
+formulas:
+  project: file.folder.split("/")[1]
+properties:
+  file.name:
+    displayName: Plan
+  formula.project:
+    displayName: Project
+  note.status:
+    displayName: Status
+  note.approved:
+    displayName: Approved
+  note.implemented:
+    displayName: Implemented
+  note.commit:
+    displayName: Commit
+views:
+  - type: table
+    name: Open
+    filters:
+      and:
+        - note.status != "done"
+    order:
+      - file.name
+      - formula.project
+      - status
+      - approved
+      - created
+    sort:
+      - property: created
+        direction: DESC
+  - type: table
+    name: By project
+    groupBy:
+      property: formula.project
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - approved
+      - implemented
+      - commit
+    sort:
+      - property: created
+        direction: DESC

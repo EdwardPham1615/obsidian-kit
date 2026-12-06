@@ -1,0 +1,12 @@
+{
+  "name": "obsidian-kit",
+  "owner": { "name": "EdwardPham1615" },
+  "description": "A ready-made Obsidian vault structure for Claude Code: agent rules, templates and the obsidian:vault-* skills",
+  "plugins": [
+    {
+      "name": "obsidian",
+      "source": "./plugin",
+      "description": "Skills that keep an Obsidian vault as Claude's long-term memory: obsidian:vault-recall, vault-write, vault-plan, vault-check"
+    }
+  ]
+}
