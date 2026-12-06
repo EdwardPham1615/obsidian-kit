@@ -2,6 +2,7 @@
 """Lint the vault against the conventions in Home.md and .claude/CLAUDE.md.
 
 Usage: python3 check.py [vault_root]    (default: the vault this file lives in)
+       python3 check.py --links [vault_root]   only unresolvable links, Imported/ included
        python3 check.py --selftest
 Exit 1 if any ERROR; WARN lines never fail.
 """
@@ -11,8 +12,11 @@ STATUSES = {"draft", "approved", "done", "implemented"}
 REQUIRED = ("tags", "created")
 BIG = 50_000  # bytes; an agent loading more than this to answer one question is wasting context
 HUB_BIG = 30_000  # a hub is read at the start of every session on its project
-SKIP_DIRS = {"Templates"}  # top-level folders that hold no notes (Obsidian templates)
+# Top-level folders not linted: Templates hold no notes; Imported holds notes kept as they
+# were by vault-migrate. Links into them still count as valid.
+SKIP_DIRS = {"Templates", "Imported"}
 VIEW_EXTS = (".base",)  # Obsidian Bases views: vault files, not attachments
+ATTACHMENTS = "Attachments"  # the one top-level folder where images, PDFs and other files may live
 LINK = re.compile(r"!?\[\[([^\]|#^]+)")
 
 # Tag vocabulary; keep in step with .claude/CLAUDE.md. A new tag is a decision: add it
@@ -67,15 +71,20 @@ def hub_of(rel):
 
 
 def check(root):
-    notes, other = {}, []
+    notes, other, attached, skipped = {}, [], [], set()
     for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if not x.startswith(".") and not (d == root and x in SKIP_DIRS)]
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
         for f in files:
             if f.startswith(".") or f.endswith(VIEW_EXTS):
                 continue
             rel = os.path.relpath(os.path.join(d, f), root)
-            (notes.__setitem__(f[:-3], rel) if f.endswith(".md") else other.append(rel))
-    names = set(notes) | {os.path.basename(p) for p in other}
+            if rel.split(os.sep)[0] in SKIP_DIRS:
+                skipped.add(f[:-3] if f.endswith(".md") else f)
+            elif f.endswith(".md"):
+                notes[f[:-3]] = rel
+            else:
+                (attached if rel.split(os.sep)[0] == ATTACHMENTS else other).append(rel)
+    names = set(notes) | skipped | {os.path.basename(p) for p in other + attached}
     projects = {hub_of(r) for r in notes.values()} - {None}
     errors, warns, inbound = [], [], {n: 0 for n in notes}
     links_from = {}
@@ -87,6 +96,10 @@ def check(root):
         for target in targets:
             if target in notes:
                 inbound[target] += name != target
+            elif "/" in target and any(os.path.exists(os.path.join(root, target + e)) for e in (".md", "")):
+                base = os.path.basename(target)
+                inbound[base] = inbound.get(base, 0) + (base in notes)
+                errors.append(f"path link [[{target}]] in {rel} (link by note name; a move breaks it)")
             elif target not in names:
                 errors.append(f"broken link [[{target}]] in {rel}")
         if name == "Home":
@@ -129,7 +142,7 @@ def check(root):
             warns.append(f"{size // 1000} KB, read it by section: {rel}")
 
     for f in other:
-        errors.append(f"non-note file in vault (attachments live in ~/Workspace/my-projects/): {f}")
+        errors.append(f"non-note file outside {ATTACHMENTS}/: {f}")
     for n, c in sorted(inbound.items()):
         if n != "Home" and c == 0:
             errors.append(f"orphan (nothing links here): {notes[n]}")
@@ -147,10 +160,14 @@ def check(root):
 def selftest():
     fm = lambda tags, extra="": f"---\ntags: {tags}\ncreated: 2026-01-01\n{extra}---\n"
     with tempfile.TemporaryDirectory() as t:
-        for d in ("Projects/p/archive", "Knowledge", "Templates"):
+        for d in ("Projects/p/archive", "Knowledge", "Templates", "Attachments/img", "Imported/Daily"):
             os.makedirs(f"{t}/{d}")
         w = lambda path, s: open(f"{t}/{path}", "w").write(s)
-        w("Home.md", "[[a]] [[ok]] [[p]] [[missing]]")
+        w("Home.md", "[[a]] [[ok]] [[p]] [[missing]] ![[shot.png]] [[2024-01-01]]")
+        w("Attachments/img/shot.png", "")
+        w("Imported/Daily/2024-01-01.md", "no frontmatter #oldtag [[gone]]")   # not linted, still a link target
+        w("Imported/Daily/old.jpg", "")
+        w("Knowledge/f.md", fm("[knowledge, python]") + "[[Knowledge/ok]] [[Knowledge/nope]]")
         w("Knowledge/a.md", fm("[knowledge, database]", "status: done 2026-01-02 — commit x\n"))
         w("Knowledge/ok.md", fm("\n  - knowledge\n  - python"))           # block list, all valid
         w("Knowledge/b.md", fm("[knowledge, pg_trgm]") + "[[a]]")         # unknown tag
@@ -165,9 +182,13 @@ def selftest():
         w("Plans.base", "views: []\n")
         e, warns = check(t)
         blob = "\n".join(e + warns)
-        for absent in ("Templates", "nowhere", "p history.md", "ok.md", "Projects/p/p.md:", "Plans.base"):
+        for absent in ("Templates", "nowhere", "p history.md", "ok.md", "Projects/p/p.md:", "Plans.base",
+                       "shot.png", "Imported", "2024-01-01", "gone", "old.jpg"):
             assert absent not in "\n".join(e), (absent, blob)
-        for needle in ("broken link [[missing]]", "status `done 2026", "done plan not in archive",
+        # --links covers Imported/ too and resolves path links by suffix, as Obsidian does
+        w("Imported/Daily/clip.md", "[[Daily/2024-01-01]] [[Knowledge/ok]] [[2024-01-01]] [[a.md]] [[lost]]")
+        assert sorted(t for _, t in broken_links(t)) == sorted(["gone", "lost", "missing", "Knowledge/nope"]), broken_links(t)
+        for needle in ("broken link [[missing]]", "path link [[Knowledge/ok]]", "broken link [[Knowledge/nope]]", "status `done 2026", "done plan not in archive",
                        "non-note file", "orphan (nothing links here): Projects/p/p plan 1",
                        "not listed in its hub [[p]]", "missing `tags`: Knowledge/c.md",
                        "hub is 31 KB", "tag `pg_trgm` not in the vocabulary",
@@ -178,9 +199,40 @@ def selftest():
     print("selftest ok")
 
 
+def broken_links(root):
+    """(note, target) for every link Obsidian cannot resolve, in every note but Templates/.
+
+    Used by vault-migrate as its before/after guard, so it covers Imported/ too and
+    resolves `[[folder/note]]` by path suffix the way Obsidian does."""
+    paths, notes = set(), []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if not x.startswith(".") and not (d == root and x == "Templates")]
+        for f in files:
+            rel = os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+            paths.add(rel[:-3] if f.endswith(".md") else rel)
+            if f.endswith(".md"):
+                notes.append(rel)
+    names = {p.rsplit("/", 1)[-1] for p in paths}
+    out = []
+    for rel in notes:
+        for target in {t.strip() for t in LINK.findall(open(os.path.join(root, rel), encoding="utf-8").read())}:
+            t = target[:-3] if target.endswith(".md") else target
+            if not t or t in names or any(p == t or p.endswith("/" + t) for p in paths):
+                continue
+            out.append((rel, target))
+    return sorted(out)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--links"]:
+        root = sys.argv[2] if len(sys.argv) > 2 else os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+        bad = broken_links(root)
+        for rel, target in bad:
+            print(f"BROKEN [[{target}]] in {rel}")
+        print(f"{len(bad)} broken links")
+        sys.exit(1 if bad else 0)
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
     errors, warns = check(root)
     for e in errors:

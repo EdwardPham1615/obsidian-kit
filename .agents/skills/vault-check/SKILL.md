@@ -25,7 +25,7 @@ is skipped.
 | type tag / project tag / area tag | One type tag that matches where the note lives (`knowledge` in `Knowledge/`, `hub` for `Projects/<p>/<p>.md`, …); the folder name on every note in `Projects/<p>/`; at least one area tag on Knowledge and Practices. |
 | non-standard `status` | `property:set name=status value=<word>`, and move the date/commit into `approved:` / `implemented:` / `commit:`. |
 | done plan not in archive | `vault-plan` step 4. |
-| non-note file | Move it out to `~/Workspace/my-projects/<project>-design/` (copy, `diff -rq`, then delete), and rewrite paths in notes that mention it. Ask first: it deletes from the vault. |
+| non-note file outside Attachments/ | Embedded by a note: move it into `Attachments/` with the Obsidian CLI, which rewrites the embeds. A work file nothing embeds: move it out to `~/Workspace/my-projects/<project>-design/` (copy, `diff -rq`, then delete) and rewrite paths in notes that mention it. Ask first: it deletes from the vault. |
 | hub over 30 KB (WARN) | Move finished narratives, old verification runs and closed open items verbatim into `archive/<p> history.md` (`vault-write` step 5). Ask before cutting anything that may still be open. |
 | big note (WARN) | Not an error. Read it by section. |
 

@@ -9,6 +9,7 @@ vault a fixed shape and gives Claude four skills to read and write it:
 | `obsidian:vault-write` | Adds or updates a Knowledge note (a fact), a Practice note (a habit) or a project hub |
 | `obsidian:vault-plan` | Takes a project plan from draft → approved → done → archived |
 | `obsidian:vault-check` | Lints the vault: broken links, orphans, frontmatter, tags, sizes, stray attachments |
+| `obsidian:vault-migrate` | Moves a vault with another layout into this structure: backup, move list you approve, batched moves |
 
 The vault it sets up:
 
@@ -17,6 +18,8 @@ Home.md                 index: one line per hub, Knowledge and Practice note
 Projects/<name>/        <name>.md hub, active plans; archive/ for finished ones
 Knowledge/              one durable fact per note, titled as the claim
 Practices/              how to work: habits, checks, failure modes
+Attachments/            images and PDFs notes embed
+Imported/               older notes kept as they were (vault-migrate)
 Templates/              Knowledge, Practice, Project hub, Plan, Snapshot
 .claude/CLAUDE.md       the rules Claude follows inside the vault
 .agents/skills/         the skills' procedures (and vault-check's check.py)
@@ -50,7 +53,8 @@ Notes stay yours: the kit never touches them, and they are not in this repo.
    claude plugin marketplace add EdwardPham1615/obsidian-kit
    claude plugin install obsidian@obsidian-kit
    ```
-4. Start a new Claude Code session and try "check the vault".
+4. Start a new Claude Code session and try "check the vault". If the vault
+   already has notes in another layout, ask Claude to "migrate my vault".
 
 ## Updating
 ```bash

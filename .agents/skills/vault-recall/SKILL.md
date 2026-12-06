@@ -31,7 +31,8 @@ Also check frontmatter `aliases:` (`grep -rn '^aliases:.*term'`).
 and 11 "Results" record what actually happened, which is often the
 answer to "why is it like this". `archive/<project> history.md` holds what the
 hub dropped: old verification runs, closed items, how a step got there.
-`Templates/` holds no facts; leave it out of searches.
+`Imported/` holds older notes kept as they were: no fixed frontmatter or tags, but
+search it like the rest. `Templates/` holds no facts; leave it out of searches.
 
 ## 3. Read big notes by section
 Hubs run 5–40 KB and archived plans up to ~80 KB. Do not load one whole to

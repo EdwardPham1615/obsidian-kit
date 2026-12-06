@@ -6,7 +6,7 @@
     {
       "name": "obsidian",
       "source": "./plugin",
-      "description": "Skills that keep an Obsidian vault as Claude's long-term memory: obsidian:vault-recall, vault-write, vault-plan, vault-check"
+      "description": "Skills that keep an Obsidian vault as Claude's long-term memory: obsidian:vault-recall, vault-write, vault-plan, vault-check, vault-migrate"
     }
   ]
 }

@@ -17,12 +17,16 @@ hub under `## Plans`. Pick notes from there before you open or grep anything.
   documents; finished plans go to `Projects/<name>/archive/`.
 - `Knowledge/` — one durable fact or mechanism per note, useful beyond its project.
 - `Practices/` — how to work: habits, checks, failure modes.
+- `Imported/` — notes brought in from an older layout by `vault-migrate`, kept as
+  they were. Not linted and not indexed; search it, and promote a note out of it
+  with `vault-write` when it proves useful.
 - `Templates/` — the shape of every note type: `Knowledge`, `Practice`,
   `Project hub`, `Plan`, `Snapshot`. Start a new note from one; it is not a note itself.
 - `Plans.base` — a Bases view of every plan (status, approved, implemented, commit)
   for the user to browse. It reads plan frontmatter, so keep those fields filled;
   agents use the hubs' `## Plans` instead.
-- No attachments in the vault. Screenshots and design sources go to
+- Files a note embeds (images, PDFs) live in `Attachments/` and nowhere else in the
+  vault. Work screenshots and design sources stay outside the vault, in
   `~/Workspace/my-projects/<project>-design/`; notes mention the path in text.
 
 ## Hard rules
@@ -62,3 +66,5 @@ on the next apply. That includes adding an area to `AREAS` in `check.py`.
 - `vault-write` — add or update a Knowledge, Practice or project hub note.
 - `vault-plan` — a project plan's lifecycle: create, approve, record results, archive.
 - `vault-check` — lint links, frontmatter, status, placement, indexes, sizes, attachments.
+- `vault-migrate` — move a vault with another layout into this structure, with a backup
+  and a move list the user approves.

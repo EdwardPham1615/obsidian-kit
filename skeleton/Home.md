@@ -14,8 +14,9 @@ much as for me, so notes are written to be *retrieved*, not just stored.
 A project gets its own folder: the hub at the top, which lists every plan under
 `## Plans`; finished plans (`status: done`) and the hub's moved-out history in
 `archive/`. Home lists hubs only, so it stays short enough to read at the start of
-every session. Notes are created from `Templates/`. Screenshots and design sources
-live outside the vault, in `~/Workspace/my-projects/`.
+every session. Notes are created from `Templates/`. Images and PDFs a note embeds
+live in `Attachments/`; work screenshots and design sources live outside the vault,
+in `~/Workspace/my-projects/`.
 
 Links carry the structure; folders are only there to keep the file list
 readable. Every note is reachable from a hub, and hubs link to each other.
