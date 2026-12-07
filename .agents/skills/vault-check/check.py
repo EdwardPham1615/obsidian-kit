@@ -25,7 +25,7 @@ TYPES = {"hub", "plan", "history", "review", "snapshot", "repo", "knowledge", "p
 REPO_REQUIRED = ("path", "scanned_commit")  # a repo note must say which repo, and as of which commit
 AREAS = {"agents", "api-design", "architecture", "auth", "background-jobs", "books", "database",
          "dependencies", "frontend", "infra", "legal", "media", "observability", "payments",
-         "security", "testing"}
+         "release", "security", "testing"}
 TECH = {"python", "go", "fastapi", "nextjs"}
 
 
