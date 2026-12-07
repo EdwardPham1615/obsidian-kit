@@ -1,6 +1,6 @@
 {
   "name": "obsidian",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "author": { "name": "EdwardPham1615" },
   "license": "MIT",
   "description": "Skills that keep an Obsidian vault as Claude's long-term memory. Each skill reads its procedure from the vault's .agents/skills, applied by obsidian-kit."

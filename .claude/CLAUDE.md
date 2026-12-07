@@ -43,7 +43,7 @@ hub under `## Plans`. Pick notes from there before you open or grep anything.
   - **area**, at least one on Knowledge and Practices, 1–4 usually: `agents`,
     `api-design`, `architecture`, `auth`, `background-jobs`, `books`, `database`,
     `dependencies`, `frontend`, `infra`, `legal`, `media`, `observability`,
-    `payments`, `security`, `testing`, and the stacks `python`, `go`, `fastapi`, `nextjs`.
+    `payments`, `release`, `security`, `testing`, and the stacks `python`, `go`, `fastapi`, `nextjs`.
   - No other tags: specifics like `pg_trgm` or `ninepay` belong in the title and
     text, where grep finds them. Need a new area? Ask the user, then add it here and
     to `AREAS` in `vault-check/check.py`.
