@@ -21,7 +21,8 @@ LINK = re.compile(r"!?\[\[([^\]|#^]+)")
 
 # Tag vocabulary; keep in step with .claude/CLAUDE.md. A new tag is a decision: add it
 # here and there, do not just use it. Project tags are the folder names under Projects/.
-TYPES = {"hub", "plan", "history", "review", "snapshot", "knowledge", "practice"}
+TYPES = {"hub", "plan", "history", "review", "snapshot", "repo", "knowledge", "practice"}
+REPO_REQUIRED = ("path", "scanned_commit")  # a repo note must say which repo, and as of which commit
 AREAS = {"agents", "api-design", "architecture", "auth", "background-jobs", "books", "database",
          "dependencies", "frontend", "infra", "legal", "media", "observability", "payments",
          "security", "testing"}
@@ -58,7 +59,7 @@ def expected_type(rel, name):
     if top == "Projects":
         if hub_of(rel) == name:
             return {"hub"}
-        return {"plan"} if " plan " in name else {"history", "review", "snapshot"}
+        return {"plan"} if " plan " in name else {"history", "review", "snapshot", "repo"}
     return TYPES
 
 
@@ -87,7 +88,7 @@ def check(root):
     names = set(notes) | skipped | {os.path.basename(p) for p in other + attached}
     projects = {hub_of(r) for r in notes.values()} - {None}
     errors, warns, inbound = [], [], {n: 0 for n in notes}
-    links_from = {}
+    links_from, repos = {}, set()
 
     for name, rel in sorted(notes.items()):
         text = open(os.path.join(root, rel), encoding="utf-8").read()
@@ -116,6 +117,8 @@ def check(root):
             if tg not in TYPES | AREAS | TECH | projects:
                 errors.append(f"tag `{tg}` not in the vocabulary (.claude/CLAUDE.md): {rel}")
         types = [tg for tg in tags if tg in TYPES]
+        if types == ["repo"]:
+            repos.add(name)
         want = expected_type(rel, name)
         if len(types) != 1 or types[0] not in want:
             errors.append(f"needs exactly one type tag from {sorted(want)}, has {types}: {rel}")
@@ -125,6 +128,10 @@ def check(root):
                 errors.append(f"project tag `{tg}` on a note outside Projects/{tg}/: {rel}")
         if project and project not in tags:
             errors.append(f"missing project tag `{project}`: {rel}")
+        if types == ["repo"]:
+            for k in REPO_REQUIRED:
+                if fm.get(k, "").strip() in ("", '""'):
+                    errors.append(f"repo note missing `{k}`: {rel}")
         if types and types[0] in ("knowledge", "practice") and not set(tags) & (AREAS | TECH):
             errors.append(f"needs at least one area tag: {rel}")
         status = fm.get("status", "").strip()
@@ -151,7 +158,8 @@ def check(root):
         hub = hub_of(notes[n])
         if hub and hub != n:  # a plan, history or other note inside a project folder
             if n not in links_from.get(hub, ()):
-                warns.append(f"not listed in its hub [[{hub}]] (add it under ## Plans): {notes[n]}")
+                where = "## Repos" if n in repos else "## Plans"
+                warns.append(f"not listed in its hub [[{hub}]] (add it under {where}): {notes[n]}")
         elif n not in links_from.get("Home", ()):
             warns.append(f"not indexed in Home: {notes[n]}")
     return errors, warns
@@ -180,10 +188,16 @@ def selftest():
         w("Projects/p/p plan 1 - x.md", fm("[plan]", "status: done\n") + "[[a]]")
         w("pic.png", "")
         w("Plans.base", "views: []\n")
+        repo = lambda extra: fm("[repo, p]", extra) + "[[p]]"
+        w("Projects/p/p repo.md", repo("path: ~/code/p\nscanned_commit: abc1234\n"))      # valid, listed nowhere
+        w("Projects/p/svc.md", repo("path: ~/code/svc\n"))                               # no scanned_commit
+        w("Projects/p/web.md", repo('path: ""\nscanned_commit: abc1234\n'))              # empty path
+        w("Knowledge/r.md", fm("[repo, python]", "path: x\nscanned_commit: y\n") + "[[a]]")  # repo outside Projects/
         e, warns = check(t)
         blob = "\n".join(e + warns)
         for absent in ("Templates", "nowhere", "p history.md", "ok.md", "Projects/p/p.md:", "Plans.base",
-                       "shot.png", "Imported", "2024-01-01", "gone", "old.jpg"):
+                       "shot.png", "Imported", "2024-01-01", "gone", "old.jpg", "missing `path`: Projects/p/p repo", "missing `scanned_commit`: Projects/p/p repo",
+                       "type tag from ['history', 'repo', 'review', 'snapshot'], has ['repo']"):
             assert absent not in "\n".join(e), (absent, blob)
         # --links covers Imported/ too and resolves path links by suffix, as Obsidian does
         w("Imported/Daily/clip.md", "[[Daily/2024-01-01]] [[Knowledge/ok]] [[2024-01-01]] [[a.md]] [[lost]]")
@@ -194,7 +208,10 @@ def selftest():
                        "hub is 31 KB", "tag `pg_trgm` not in the vocabulary",
                        "missing project tag `p`: Projects/p/p plan 1",
                        "project tag `p` on a note outside", "needs at least one area tag: Knowledge/e.md",
-                       "needs exactly one type tag from ['knowledge'], has []: Knowledge/c.md"):
+                       "needs exactly one type tag from ['knowledge'], has []: Knowledge/c.md",
+                       "repo note missing `scanned_commit`: Projects/p/svc.md", "repo note missing `path`: Projects/p/web.md",
+                       "needs exactly one type tag from ['knowledge'], has ['repo']: Knowledge/r.md",
+                       "not listed in its hub [[p]] (add it under ## Repos): Projects/p/p repo.md"):
             assert needle in blob, (needle, blob)
     print("selftest ok")
 

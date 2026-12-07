@@ -1,12 +1,13 @@
 # obsidian-kit
 
 Turn an Obsidian vault into long-term memory for Claude Code. The kit gives the
-vault a fixed shape and gives Claude four skills to read and write it:
+vault a fixed shape and gives Claude six skills to read and write it:
 
 | Skill | What it does |
 |---|---|
 | `obsidian:vault-recall` | Finds what the vault already knows before Claude answers, plans or re-derives something |
-| `obsidian:vault-write` | Adds or updates a Knowledge note (a fact), a Practice note (a habit) or a project hub |
+| `obsidian:vault-find` | Inside a code repo, finds its note and says how many commits it is behind |
+| `obsidian:vault-write` | Adds or updates a Knowledge note (a fact), a Practice note (a habit), a repo note or a project hub |
 | `obsidian:vault-plan` | Takes a project plan from draft → approved → done → archived |
 | `obsidian:vault-check` | Lints the vault: broken links, orphans, frontmatter, tags, sizes, stray attachments |
 | `obsidian:vault-migrate` | Moves a vault with another layout into this structure: backup, move list you approve, batched moves |
@@ -15,12 +16,12 @@ The vault it sets up:
 
 ```
 Home.md                 index: one line per hub, Knowledge and Practice note
-Projects/<name>/        <name>.md hub, active plans; archive/ for finished ones
+Projects/<name>/        <name>.md hub, repo notes, active plans; archive/ for finished ones
 Knowledge/              one durable fact per note, titled as the claim
 Practices/              how to work: habits, checks, failure modes
 Attachments/            images and PDFs notes embed
 Imported/               older notes kept as they were (vault-migrate)
-Templates/              Knowledge, Practice, Project hub, Plan, Snapshot
+Templates/              Knowledge, Practice, Project hub, Plan, Repo, Snapshot
 .claude/CLAUDE.md       the rules Claude follows inside the vault
 .agents/skills/         the skills' procedures (and vault-check's check.py)
 ```
@@ -45,7 +46,7 @@ Notes stay yours: the kit never touches them, and they are not in this repo.
    git clone https://github.com/EdwardPham1615/obsidian-kit.git
    cd obsidian-kit && python3 -I apply.py
    ```
-   It writes `.claude/CLAUDE.md`, the four skills, `Templates/` and `Plans.base`,
+   It writes `.claude/CLAUDE.md`, the skills, `Templates/` and `Plans.base`,
    and creates `Home.md`, `Projects/`, `Knowledge/` and `Practices/` if missing.
    Anything it replaces is moved to `~/.obsidian-kit-backups/<time>/`.
 3. Install the skills in Claude Code:
@@ -93,6 +94,7 @@ the kit's files are replaced.
 python3 -I apply.py --selftest
 python3 -I build-plugin.py --check
 python3 -I .agents/skills/vault-check/check.py --selftest
+python3 -I .agents/skills/vault-find/find.py --selftest
 ```
 
 ## License

@@ -13,15 +13,17 @@ hub under `## Plans`. Pick notes from there before you open or grep anything.
   plans, decisions, open items. Keep it current and under ~30 KB: finished
   narratives, old verification runs and closed items go to
   `Projects/<name>/archive/<name> history.md`, verbatim.
-- `Projects/<name>/` also holds active plans, reviews and snapshots of outside
-  documents; finished plans go to `Projects/<name>/archive/`.
+- `Projects/<name>/` also holds active plans, reviews, snapshots of outside
+  documents, and one repo note per code repo (`<repo>.md`, or `<repo> repo.md`
+  when the repo shares the project's name), listed in the hub under `## Repos`;
+  finished plans go to `Projects/<name>/archive/`.
 - `Knowledge/` — one durable fact or mechanism per note, useful beyond its project.
 - `Practices/` — how to work: habits, checks, failure modes.
 - `Imported/` — notes brought in from an older layout by `vault-migrate`, kept as
   they were. Not linted and not indexed; search it, and promote a note out of it
   with `vault-write` when it proves useful.
 - `Templates/` — the shape of every note type: `Knowledge`, `Practice`,
-  `Project hub`, `Plan`, `Snapshot`. Start a new note from one; it is not a note itself.
+  `Project hub`, `Plan`, `Repo`, `Snapshot`. Start a new note from one; it is not a note itself.
 - `Plans.base` — a Bases view of every plan (status, approved, implemented, commit)
   for the user to browse. It reads plan frontmatter, so keep those fields filled;
   agents use the hubs' `## Plans` instead.
@@ -36,7 +38,7 @@ hub under `## Plans`. Pick notes from there before you open or grep anything.
   If the CLI is off, stop and ask the user to enable it (Settings → General → Advanced).
 - Tags come from a fixed list, written `tags: [type, project?, area…]`:
   - **type**, exactly one: `hub`, `plan`, `history`, `review`, `snapshot`,
-    `knowledge`, `practice`;
+    `repo`, `knowledge`, `practice`;
   - **project**: the folder name, on every note inside `Projects/<name>/` and nowhere else;
   - **area**, at least one on Knowledge and Practices, 1–4 usually: `agents`,
     `api-design`, `architecture`, `auth`, `background-jobs`, `books`, `database`,
@@ -48,6 +50,9 @@ hub under `## Plans`. Pick notes from there before you open or grep anything.
 - Frontmatter: `tags` and `created` always; `updated` when you edit.
   `status` is one word: `draft`, `approved`, `done` or `implemented`. Dates and
   commits go in their own fields (`approved:`, `implemented:`, `commit:`).
+- A repo note has `path` (where the repo is; `~/…` is fine) and `scanned_commit`
+  (the commit it describes), plus `remote`, `summary`, `scanned_at` and optionally
+  `scanned_ref`. Update `scanned_commit` and `scanned_at` whenever you update it from the repo.
 - A claim about the outside world says when and how it was established:
   `measured:` + `verified-against:` in frontmatter, or inline ("measured on …").
 - Language: everything in English. Older notes may be in another language;
@@ -63,7 +68,8 @@ on the next apply. That includes adding an area to `AREAS` in `check.py`.
 
 ## Skills (`.agents/skills/`)
 - `vault-recall` — find what the vault already knows before answering or re-deriving.
-- `vault-write` — add or update a Knowledge, Practice or project hub note.
+- `vault-find` — inside a code repo: its note, how many commits stale, related notes and open plans.
+- `vault-write` — add or update a Knowledge, Practice, repo or project hub note.
 - `vault-plan` — a project plan's lifecycle: create, approve, record results, archive.
 - `vault-check` — lint links, frontmatter, status, placement, indexes, sizes, attachments.
 - `vault-migrate` — move a vault with another layout into this structure, with a backup

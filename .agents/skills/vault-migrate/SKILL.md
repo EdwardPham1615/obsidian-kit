@@ -65,6 +65,7 @@ Decide each folder (or note, where a folder is mixed) with this table:
 | One piece of work with an end: a product, client, course, renovation | `Projects/<name>/`; its overview or MOC note becomes `<name>.md`, the hub |
 | A note whose point is one durable fact or mechanism | `Knowledge/` |
 | A note about how to work: a habit, checklist, lesson | `Practices/` |
+| A note describing one code repo (architecture, who calls it, how to run it) | `Projects/<p>/<repo>.md` (`<repo> repo.md` if it would clash with the hub); step 6 makes it type `repo` with `path` and `scanned_commit` |
 | Embedded images, PDFs and other files | `Attachments/`, keeping subfolders |
 | Daily notes, journals, clippings, inbox, anything unsure | `Imported/<old top folder>/…`, unchanged |
 | `Templates/`, `.obsidian/`, `Home.md` | stay; an old index note becomes a candidate for `Home.md` content |

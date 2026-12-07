@@ -21,6 +21,10 @@ narratives, old verification runs and closed items go to archive/{{title}} histo
 | Step | What | Status |
 |---|---|---|
 
+## Repos
+
+<!-- One line per code repo note (from Templates/Repo), e.g. "- <repo note wikilink> — what the repo does". -->
+
 ## Plans
 
 <!-- One line per plan, oldest first:

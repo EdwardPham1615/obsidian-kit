@@ -17,6 +17,7 @@ Rules live in `.claude/CLAUDE.md`; this is the procedure.
 | `Knowledge/` | Still worth reading if the project were deleted? |
 | `Practices/` | Advice about *method*, not a fact about the world? |
 | project hub | Only matters for re-entering this project? |
+| `Projects/<p>/` repo note | What one code repo is, who calls it, how to run it, its traps? One per repo, from `Templates/Repo.md`. |
 | `Projects/<p>/` snapshot | A verbatim copy of an outside document (Confluence page, vendor spec) the vault must cite? |
 | a plan | Belongs to one step of a project → use `vault-plan` instead. |
 
@@ -26,7 +27,7 @@ correct it there and bump `updated:`. Two notes on one mechanism drift apart.
 
 ## 3. Create from the template
 Every note type has a template in `Templates/` (`Knowledge.md`, `Practice.md`,
-`Project hub.md`, `Snapshot.md`). Copy it, then fill it in:
+`Project hub.md`, `Repo.md`, `Snapshot.md`). Copy it, then fill it in:
 
 ```bash
 VAULT="${OBSIDIAN_VAULT:-$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/obsidian-vault}"
@@ -44,12 +45,18 @@ sed -e "s/{{date}}/$(date +%F)/g" -e "s/{{title}}/<title>/g" Templates/Knowledge
 - `measured` + `verified-against` with exact versions when you ran something;
   delete both when nothing was measured.
 - Snapshots: never edit the copied text later; take a new snapshot instead.
+- Repo notes: name the file after the repo folder, or `<repo> repo` when that is
+  the project's name (the hub has it). Fill `path` (`~/…` is fine), `remote`,
+  `summary` (one sentence) and `scanned_commit` (`git rev-parse HEAD`); add
+  `scanned_ref` if you read a branch other than HEAD. Each time you update the note
+  from the repo, set `scanned_commit`, `scanned_at` and `updated` again.
 
 ## 4. Wire it in — a note nobody links to is lost
 1. Knowledge / Practice: add `- [[title]] — what it answers` to `Home.md` under
    the matching `**Category**` in `## Knowledge` (or `## Practices`). New category
    only if none fits.
-2. Snapshot or other note inside `Projects/<p>/`: list it in that hub, not in Home.
+2. Snapshot or other note inside `Projects/<p>/`: list it in that hub, not in Home;
+   a repo note goes under the hub's `## Repos`.
 3. The project hub it came from: add it to `## Related`.
 4. Link back from the new note to the project.
 

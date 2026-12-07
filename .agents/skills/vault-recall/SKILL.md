@@ -12,7 +12,12 @@ VAULT="${OBSIDIAN_VAULT:-$HOME/Library/Mobile Documents/iCloud~md~obsidian/Docum
 Use plain `grep`/`sed` for reading; it does not need the Obsidian app running.
 
 ## 1. Index first
-Read `Home.md`. Each line is `[[note]] — what it answers`: project hubs,
+Inside a code repo, run `vault-find` first: it finds the repo's note, says how
+many commits it is behind, and lists its related notes and open plans.
+```bash
+python3 -I "$VAULT/.agents/skills/vault-find/find.py"
+```
+Then read `Home.md`. Each line is `[[note]] — what it answers`: project hubs,
 Knowledge and Practices. If a line matches, open that note and stop searching.
 Most questions end here. For a project's plans, open its hub's `## Plans`.
 
